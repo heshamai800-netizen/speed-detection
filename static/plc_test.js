@@ -1,0 +1,11 @@
+// Commissioning screen: manual test-speed injection, COM diagnostics and PLC feedback.
+(()=>{
+const el=id=>document.getElementById(id);
+async function query(url,method='GET',body){let r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+async function poll(){try{const [t,m]=await Promise.all([query('/api/commission/status'),query('/api/modbus/status')]);el('testBadge').textContent=t.active?'SIMULATION ACTIVE ('+t.seconds_remaining+' s left)':'TEST OFF';el('plcSpeedReadback').value=t.active?(t.speed_kmh.toFixed(1)+' km/h = '+Math.round(t.speed_kmh*10)):'No manual value';el('plcLimitReadback').value=Number(t.limit_kmh).toFixed(1)+' km/h';el('plcPortInfo').value=(m.confirmed_port||m.port_trying||'No port')+' | '+(m.plc_responding?'PLC requests detected':m.connected?'Port open, no requests yet':'Searching');el('testInfo').textContent=t.active?'SIMULATED TEST DATA ACTIVE — not actual camera measurement. Expires in '+t.seconds_remaining+' seconds. PLC heartbeat runs until expiry.':'Manual test is OFF. Normal camera health and calibrated speed rules apply.';}catch(e){el('testInfo').textContent='Connection issue: '+e.message}}
+el('testSpeed').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el('testSend').click()}});
+el('testSend').onclick=async()=>{try{let x=Number(el('testSpeed').value);if(!el('testSpeed').value.trim() || !Number.isFinite(x) || x<0 || x>180)throw Error('Enter speed from 0 to 180 km/h');await query('/api/commission/manual-speed','POST',{speed_kmh:x});await poll();el('testSend').textContent='✓ Test Speed Sent — Update Speed'}catch(e){alert(e.message)}};
+el('testStop').onclick=async()=>{try{await query('/api/commission/stop','POST');el('testSend').textContent='▶ Send Test Speed to PLC';await poll()}catch(e){alert(e.message)}};
+el('testScan').onclick=async()=>{try{const s=await query('/api/modbus/status');alert('COM ports: '+(s.available_ports.join(', ')||'None')+'\nCurrent: '+(s.confirmed_port||s.port_trying||'None')+'\nValid PLC requests: '+(s.plc_responding?'YES':'NO'))}catch(e){alert(e.message)}};
+setInterval(poll,2000);poll();
+})();

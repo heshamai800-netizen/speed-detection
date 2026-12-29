@@ -1,0 +1,8 @@
+# Required for the local browser dashboard and Modbus RTU commissioning.
+Flask>=3.0,<4
+waitress>=3.0,<4
+pyserial>=3.5,<4
+opencv-python>=4.8,<5
+numpy>=1.26,<3
+
+# Vehicle-only detection: install requirements-ai.txt separately.
